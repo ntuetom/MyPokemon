@@ -169,9 +169,7 @@ struct PokeDetailViewController: View {
                         Button(action: {
                             viewModel.toggleFavorite()
                         }) {
-                            Image(systemName: pokemon.isFavorite ? "heart.fill" : "heart")
-                                .font(.system(size: 24))
-                                .foregroundColor(pokemon.isFavorite ? .red : .white)
+                            PokeballIcon(isFavorite: pokemon.isFavorite)
                                 .frame(width: 50, height: 50)
                                 .background(Color.white.opacity(0.3))
                                 .clipShape(Circle())

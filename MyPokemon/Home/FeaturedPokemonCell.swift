@@ -74,13 +74,11 @@ class FeaturedPokemonCell: UICollectionViewCell {
         return stackView
     }()
 
-    // 第三欄：收藏按鈕
-    private let favoriteButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.tintColor = .systemRed
-        button.setImage(UIImage(systemName: "heart"), for: .normal)
-        button.setImage(UIImage(systemName: "heart.fill"), for: .selected)
-        return button
+    // 第三欄：收藏按鈕 (Pokeball)
+    private let favoriteButton: PokeballView = {
+        let view = PokeballView()
+        view.isUserInteractionEnabled = true
+        return view
     }()
 
     // MARK: - Initialization
@@ -167,7 +165,8 @@ class FeaturedPokemonCell: UICollectionViewCell {
     }
 
     private func setupActions() {
-        favoriteButton.addTarget(self, action: #selector(favoriteButtonTapped), for: .touchUpInside)
+        let tapGesture = UITapGestureRecognizer(target: self, action: #selector(favoriteButtonTapped))
+        favoriteButton.addGestureRecognizer(tapGesture)
     }
 
     // MARK: - Configuration
@@ -175,7 +174,7 @@ class FeaturedPokemonCell: UICollectionViewCell {
     func configure(with item: FeaturedPokemonItem) {
         idLabel.text = "#\(String(format: "%03d", item.id))"
         nameLabel.text = item.name
-        favoriteButton.isSelected = item.isFavorite
+        favoriteButton.isFavorite = item.isFavorite
 
         // 載入圖片
         if let imageURLString = item.imageURL, let imageURL = URL(string: imageURLString) {
@@ -261,7 +260,64 @@ class FeaturedPokemonCell: UICollectionViewCell {
         pokemonImageView.image = nil
         idLabel.text = nil
         nameLabel.text = nil
-        favoriteButton.isSelected = false
+        favoriteButton.isFavorite = false
         typeStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    }
+}
+
+// MARK: - PokeballView (UIKit)
+
+class PokeballView: UIView {
+
+    var isFavorite: Bool = false {
+        didSet {
+            setNeedsDisplay()
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+
+        let size = min(rect.width, rect.height)
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        let inset: CGFloat = 3 // 內縮避免被切到
+        let radius = (size / 2) - inset
+
+        // 外圓框
+        context.setStrokeColor(UIColor.black.cgColor)
+        context.setLineWidth(2)
+        context.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        context.strokePath()
+
+        // 上半部填充
+        let topColor = isFavorite ? UIColor.red : UIColor.gray
+        context.setFillColor(topColor.cgColor)
+        context.addArc(center: center, radius: radius, startAngle: .pi, endAngle: 0, clockwise: false)
+        context.fillPath()
+
+        // 中間橫線
+        context.setFillColor(UIColor.black.cgColor)
+        context.fill(CGRect(x: center.x - radius, y: center.y - 1, width: radius * 2, height: 2))
+
+        // 中間圓圈（外圈）
+        let innerRadius: CGFloat = 5
+        context.setStrokeColor(UIColor.black.cgColor)
+        context.setLineWidth(2)
+        context.addArc(center: center, radius: innerRadius, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        context.strokePath()
+
+        // 中間圓圈（內圈白色填充）
+        context.setFillColor(UIColor.white.cgColor)
+        context.addArc(center: center, radius: innerRadius - 1.5, startAngle: 0, endAngle: .pi * 2, clockwise: true)
+        context.fillPath()
     }
 }
