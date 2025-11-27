@@ -52,6 +52,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
     private let apiService: PokeAPIServiceProtocol
     private let favoritesManager: FavoritesManagerProtocol
     private weak var coordinator: PokemonHomeCoordinatorProtocol?
+    private let dataStore = HomeDataStore()
 
     private(set) var featuredPokemons: [FeaturedPokemonItem] = []
     private(set) var types: [TypeListItem] = []
@@ -78,15 +79,15 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 載入前 9 個 Featured Pokemon
     func loadFeaturedPokemons() {
-        Task { @MainActor in
+        Task {
             do {
-                // 1. 取得前 9 個 Pokemon 列表
+                // 1. 取得前 9 個 Pokemon 列表（背景執行緒）
                 let response = try await apiService.fetchPokemonList(limit: 9, offset: 0)
 
-                // 2. 取得每個 Pokemon 的詳細資料
+                // 2. 取得每個 Pokemon 的詳細資料（背景執行緒）
                 var items: [FeaturedPokemonItem] = []
 
-                for (index, pokemon) in response.results.enumerated() {
+                for (index, _) in response.results.enumerated() {
                     let pokemonId = index + 1 // Pokemon ID 從 1 開始
                     let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
 
@@ -100,27 +101,44 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                     items.append(item)
                 }
 
-                self.featuredPokemons = items
-                self.onDataUpdated?(nil) // 載入資料時重新載入全部
+                // 3. 更新 Actor 資料
+                let newItems = await dataStore.updateFeaturedPokemons(items)
+
+                // 4. 切回 MainActor 更新快取和 UI
+                await MainActor.run { [weak self] in
+                    self?.featuredPokemons = newItems
+                    self?.onDataUpdated?(nil) // 載入資料時重新載入全部
+                }
 
             } catch {
-                self.onError?(error.localizedDescription)
+                await MainActor.run { [weak self] in
+                    self?.onError?(error.localizedDescription)
+                }
             }
         }
     }
 
     /// 切換收藏狀態
     func toggleFavorite(at index: Int) {
-        guard index < featuredPokemons.count else { return }
+        Task {
+            // 1. 從快取中獲取 Pokemon（同步）
+            guard index < featuredPokemons.count else { return }
+            let pokemon = featuredPokemons[index]
 
-        let pokemon = featuredPokemons[index]
-        favoritesManager.toggleFavorite(pokemonId: pokemon.id)
+            // 2. 切換收藏狀態
+            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
+            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
 
-        // 更新本地資料
-        featuredPokemons[index].isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
+            // 3. 更新 Actor 資料
+            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
 
-        // 通知 View 更新特定 cell
-        onDataUpdated?(index)
+            // 4. 切回 MainActor 更新快取和 UI
+            await MainActor.run { [weak self] in
+                guard let self = self, index < self.featuredPokemons.count else { return }
+                self.featuredPokemons[index].isFavorite = isFavorite
+                self.onDataUpdated?(index)
+            }
+        }
     }
 
     /// 點擊 Pokemon Cell
@@ -132,26 +150,37 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 載入所有 Types
     func loadTypes() {
-        Task { @MainActor in
+        Task {
             do {
+                // 1. 背景執行緒執行 API 呼叫
                 let response = try await apiService.fetchTypeList(limit: 6, offset: 0)
-                self.types = response.results
-                self.onTypesUpdated?()
+                let types = response.results
+
+                // 2. 更新 Actor 資料
+                let newTypes = await dataStore.updateTypes(types)
+
+                // 3. 切回 MainActor 更新快取和 UI
+                await MainActor.run { [weak self] in
+                    self?.types = newTypes
+                    self?.onTypesUpdated?()
+                }
             } catch {
-                self.onError?(error.localizedDescription)
+                await MainActor.run { [weak self] in
+                    self?.onError?(error.localizedDescription)
+                }
             }
         }
     }
 
     /// 載入前 6 個 Regions
     func loadRegions() {
-        Task { @MainActor in
+        Task {
             do {
-                // 1. 取得前 6 個 Region 列表
+                // 1. 取得前 6 個 Region 列表（背景執行緒）
                 let response = try await apiService.fetchRegionList()
                 let regionList = Array(response.results.prefix(6))
 
-                // 2. 取得每個 Region 的詳細資料
+                // 2. 取得每個 Region 的詳細資料（背景執行緒）
                 var items: [RegionItem] = []
 
                 for (index, _) in regionList.enumerated() {
@@ -166,11 +195,19 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                     items.append(item)
                 }
 
-                self.regions = items
-                self.onRegionsUpdated?()
+                // 3. 更新 Actor 資料
+                let newRegions = await dataStore.updateRegions(items)
+
+                // 4. 切回 MainActor 更新快取和 UI
+                await MainActor.run { [weak self] in
+                    self?.regions = newRegions
+                    self?.onRegionsUpdated?()
+                }
 
             } catch {
-                self.onError?(error.localizedDescription)
+                await MainActor.run { [weak self] in
+                    self?.onError?(error.localizedDescription)
+                }
             }
         }
     }
