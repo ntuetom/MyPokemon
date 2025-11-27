@@ -114,7 +114,7 @@ class PokemonHomeView: UIView {
         collectionView.showsHorizontalScrollIndicator = false
         collectionView.delegate = self
         collectionView.dataSource = self
-        collectionView.register(TypeCell.self, forCellWithReuseIdentifier: TypeCell.identifier)
+        collectionView.register(PokeHomeTypeCell.self, forCellWithReuseIdentifier: PokeHomeTypeCell.identifier)
         collectionView.tag = 1 // Types Collection View
         return collectionView
     }()
@@ -154,7 +154,7 @@ class PokemonHomeView: UIView {
         collectionView.isScrollEnabled = false // 禁用滑動，讓外層 ScrollView 處理
         collectionView.delegate = self
         collectionView.dataSource = self
-        collectionView.register(RegionCell.self, forCellWithReuseIdentifier: RegionCell.identifier)
+        collectionView.register(PokeHomeRegionCell.self, forCellWithReuseIdentifier: PokeHomeRegionCell.identifier)
         collectionView.tag = 2 // Regions Collection View
         return collectionView
     }()
@@ -337,9 +337,9 @@ extension PokemonHomeView: UICollectionViewDataSource {
 
         case 1: // Type Cell
             guard let cell = collectionView.dequeueReusableCell(
-                withReuseIdentifier: TypeCell.identifier,
+                withReuseIdentifier: PokeHomeTypeCell.identifier,
                 for: indexPath
-            ) as? TypeCell else {
+            ) as? PokeHomeTypeCell else {
                 return UICollectionViewCell()
             }
 
@@ -350,9 +350,9 @@ extension PokemonHomeView: UICollectionViewDataSource {
 
         case 2: // Region Cell
             guard let cell = collectionView.dequeueReusableCell(
-                withReuseIdentifier: RegionCell.identifier,
+                withReuseIdentifier: PokeHomeRegionCell.identifier,
                 for: indexPath
-            ) as? RegionCell else {
+            ) as? PokeHomeRegionCell else {
                 return UICollectionViewCell()
             }
 

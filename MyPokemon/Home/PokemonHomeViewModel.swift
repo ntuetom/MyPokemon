@@ -53,7 +53,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
     private let apiService: PokeAPIServiceProtocol
     private let favoritesManager: FavoritesManagerProtocol
     private weak var coordinator: PokemonHomeCoordinatorProtocol?
-    private let dataStore = HomeDataStore()
+    private let dataStore = PokemonHomeDataStore()
 
     private(set) var featuredPokemons: [FeaturedPokemonItem] = []
     private(set) var types: [TypeListItem] = []
