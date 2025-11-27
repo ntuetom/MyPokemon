@@ -1,0 +1,12 @@
+# Xcode
+    xcuserdata/
+    DerivedData/
+    build/
+    *.pbxuser
+    *.moved-aside
+    *.perspectivev3
+    *.xcscmblueprint
+    *.xccheckout
+
+# macOS
+    .DS_Store
