@@ -10,21 +10,16 @@ import UIKit
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     var window: UIWindow?
-
+    var appCoordinator: AppCoordinator?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
 
         guard let windowScene = (scene as? UIWindowScene) else { return }
         window = UIWindow(windowScene: windowScene)
 
-        // 使用 Coordinator 模式初始化
-        let navigationVC = UINavigationController()
-        let coordinator = PokemonHomeCoordinator(navigationController: navigationVC)
-        let rootVC = coordinator.start()
-        navigationVC.viewControllers = [rootVC]
-
-        window?.rootViewController = navigationVC
-        window?.makeKeyAndVisible()
+        // 使用 AppCoordinator 初始化
+        appCoordinator = AppCoordinator(window: window)
+        appCoordinator?.start()
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {

@@ -6,7 +6,8 @@
       "mcp__serena__activate_project",
       "mcp__serena__check_onboarding_performed",
       "mcp__serena__get_symbols_overview",
-      "mcp__serena__find_symbol"
+      "mcp__serena__find_symbol",
+      "Read(//Users/hungyiwu/Downloads/Swift-MVVMC-Demo-master/MVVMC/App/Base/**)"
     ],
     "deny": [],
     "ask": []

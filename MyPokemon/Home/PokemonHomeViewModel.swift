@@ -41,6 +41,7 @@ protocol PokemonHomeViewModelProtocol: AnyObject {
     func loadRegions()
     func toggleFavorite(at index: Int)
     func didSelectPokemon(at index: Int)
+    func didTapFeaturedSeeMore()
 }
 
 // MARK: - ViewModel Implementation
@@ -146,6 +147,11 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
         guard index < featuredPokemons.count else { return }
         let pokemon = featuredPokemons[index]
         coordinator?.showPokemonDetail(id: pokemon.id)
+    }
+
+    /// 點擊 Featured Pokemon 的 See More 按鈕
+    func didTapFeaturedSeeMore() {
+        coordinator?.showPokemonList()
     }
 
     /// 載入所有 Types

@@ -101,8 +101,7 @@ extension PokemonHomeViewController: PokemonHomeViewDelegate {
     }
 
     func didTapFeaturedSeeMore() {
-        // TODO: Navigate to Pokemon List
-        print("Featured See More tapped")
+        viewModel.didTapFeaturedSeeMore()
     }
 
     func didTapTypesSeeMore() {
