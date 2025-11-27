@@ -21,10 +21,13 @@ struct FeaturedPokemonItem {
 
 protocol PokemonHomeViewModelProtocol: AnyObject {
     var featuredPokemons: [FeaturedPokemonItem] { get }
+    var types: [TypeListItem] { get }
     var onDataUpdated: ((Int?) -> Void)? { get set }
+    var onTypesUpdated: (() -> Void)? { get set }
     var onError: ((String) -> Void)? { get set }
 
     func loadFeaturedPokemons()
+    func loadTypes()
     func toggleFavorite(at index: Int)
     func didSelectPokemon(at index: Int)
 }
@@ -40,8 +43,10 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
     private weak var coordinator: PokemonHomeCoordinatorProtocol?
 
     private(set) var featuredPokemons: [FeaturedPokemonItem] = []
+    private(set) var types: [TypeListItem] = []
 
     var onDataUpdated: ((Int?) -> Void)?
+    var onTypesUpdated: (() -> Void)?
     var onError: ((String) -> Void)?
 
     // MARK: - Initialization
@@ -110,5 +115,18 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
         guard index < featuredPokemons.count else { return }
         let pokemon = featuredPokemons[index]
         coordinator?.showPokemonDetail(id: pokemon.id)
+    }
+
+    /// 載入所有 Types
+    func loadTypes() {
+        Task { @MainActor in
+            do {
+                let response = try await apiService.fetchTypeList(limit: 6, offset: 0)
+                self.types = response.results
+                self.onTypesUpdated?()
+            } catch {
+                self.onError?(error.localizedDescription)
+            }
+        }
     }
 }

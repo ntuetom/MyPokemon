@@ -20,6 +20,7 @@ class PokemonHomeView: UIView {
     weak var delegate: PokemonHomeViewDelegate?
 
     private var featuredPokemons: [FeaturedPokemonItem] = []
+    private var types: [TypeListItem] = []
 
     // MARK: - UI Components
 
@@ -55,6 +56,32 @@ class PokemonHomeView: UIView {
         collectionView.delegate = self
         collectionView.dataSource = self
         collectionView.register(FeaturedPokemonCell.self, forCellWithReuseIdentifier: FeaturedPokemonCell.identifier)
+        collectionView.tag = 0 // Featured Pokemon Collection View
+        return collectionView
+    }()
+
+    private let typesSectionTitleLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Types"
+        label.font = .systemFont(ofSize: 20, weight: .bold)
+        label.textColor = .black
+        return label
+    }()
+
+    private lazy var typesCollectionView: UICollectionView = {
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.minimumLineSpacing = 20 // Cell 之間的間距
+        layout.minimumInteritemSpacing = 20
+        layout.sectionInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+
+        let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        collectionView.backgroundColor = .clear
+        collectionView.showsHorizontalScrollIndicator = false
+        collectionView.delegate = self
+        collectionView.dataSource = self
+        collectionView.register(TypeCell.self, forCellWithReuseIdentifier: TypeCell.identifier)
+        collectionView.tag = 1 // Types Collection View
         return collectionView
     }()
 
@@ -79,6 +106,8 @@ class PokemonHomeView: UIView {
         scrollView.addSubview(contentView)
         contentView.addSubview(featuredSectionTitleLabel)
         contentView.addSubview(featuredCollectionView)
+        contentView.addSubview(typesSectionTitleLabel)
+        contentView.addSubview(typesCollectionView)
     }
 
     private func setupConstraints() {
@@ -100,6 +129,17 @@ class PokemonHomeView: UIView {
             make.top.equalTo(featuredSectionTitleLabel.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(256) // 3 個 item * 80 + 2 個間距 * 8
+        }
+
+        typesSectionTitleLabel.snp.makeConstraints { make in
+            make.top.equalTo(featuredCollectionView.snp.bottom).offset(24)
+            make.leading.trailing.equalToSuperview().inset(16)
+        }
+
+        typesCollectionView.snp.makeConstraints { make in
+            make.top.equalTo(typesSectionTitleLabel.snp.bottom).offset(12)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(120) // 正方形 Cell 的高度（約螢幕寬度的三分之一）
             make.bottom.equalToSuperview().offset(-16)
         }
     }
@@ -118,6 +158,11 @@ class PokemonHomeView: UIView {
             featuredCollectionView.reloadData()
         }
     }
+
+    func updateTypes(_ types: [TypeListItem]) {
+        self.types = types
+        typesCollectionView.reloadData()
+    }
 }
 
 // MARK: - UICollectionViewDataSource
@@ -125,25 +170,47 @@ class PokemonHomeView: UIView {
 extension PokemonHomeView: UICollectionViewDataSource {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        return featuredPokemons.count
+        if collectionView.tag == 0 {
+            // Featured Pokemon Collection View
+            return featuredPokemons.count
+        } else {
+            // Types Collection View
+            return types.count
+        }
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        guard let cell = collectionView.dequeueReusableCell(
-            withReuseIdentifier: FeaturedPokemonCell.identifier,
-            for: indexPath
-        ) as? FeaturedPokemonCell else {
-            return UICollectionViewCell()
+        if collectionView.tag == 0 {
+            // Featured Pokemon Cell
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: FeaturedPokemonCell.identifier,
+                for: indexPath
+            ) as? FeaturedPokemonCell else {
+                return UICollectionViewCell()
+            }
+
+            let pokemon = featuredPokemons[indexPath.item]
+            cell.configure(with: pokemon)
+
+            cell.onFavoriteButtonTapped = { [weak self] in
+                self?.delegate?.didTapFavoriteButton(at: indexPath.item)
+            }
+
+            return cell
+        } else {
+            // Type Cell
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: TypeCell.identifier,
+                for: indexPath
+            ) as? TypeCell else {
+                return UICollectionViewCell()
+            }
+
+            let type = types[indexPath.item]
+            cell.configure(with: type)
+
+            return cell
         }
-
-        let pokemon = featuredPokemons[indexPath.item]
-        cell.configure(with: pokemon)
-
-        cell.onFavoriteButtonTapped = { [weak self] in
-            self?.delegate?.didTapFavoriteButton(at: indexPath.item)
-        }
-
-        return cell
     }
 }
 
@@ -152,7 +219,11 @@ extension PokemonHomeView: UICollectionViewDataSource {
 extension PokemonHomeView: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        delegate?.didSelectPokemon(at: indexPath.item)
+        if collectionView.tag == 0 {
+            // Featured Pokemon Collection View
+            delegate?.didSelectPokemon(at: indexPath.item)
+        }
+        // Types Collection View - 不需要點擊事件
     }
 }
 
@@ -165,11 +236,19 @@ extension PokemonHomeView: UICollectionViewDelegateFlowLayout {
         layout collectionViewLayout: UICollectionViewLayout,
         sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
-        // 橫向滾動，每個 Column 有 3 個橫條 item
-        // 寬度：螢幕寬度的 85%，讓使用者可以看到下一個 Column
-        let width = collectionView.bounds.width * 0.85
-        let height: CGFloat = 80
-
-        return CGSize(width: width, height: height)
+        if collectionView.tag == 0 {
+            // Featured Pokemon Collection View
+            // 橫向滾動，每個 Column 有 3 個橫條 item
+            // 寬度：螢幕寬度的 85%，讓使用者可以看到下一個 Column
+            let width = collectionView.bounds.width * 0.85
+            let height: CGFloat = 80
+            return CGSize(width: width, height: height)
+        } else {
+            // Types Collection View
+            // 正方形 Cell，大小約是螢幕寬度的三分之一
+            let screenWidth = UIScreen.main.bounds.width
+            let size = (screenWidth - 16 * 2 - 20 * 2) / 3 // 減去左右邊距和間距
+            return CGSize(width: size, height: size)
+        }
     }
 }
