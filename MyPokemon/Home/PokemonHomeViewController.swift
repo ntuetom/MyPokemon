@@ -43,11 +43,16 @@ class PokemonHomeViewController: UIViewController {
         viewModel.loadTypes()
         viewModel.loadRegions()
     }
+    
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        navigationController?.isNavigationBarHidden = false
+    }
 
     // MARK: - Setup
 
     private func setupNavigationBar() {
-        title = "Pokemon Home"
+        title = "Pokédex"
     }
 
     private func setupBindings() {

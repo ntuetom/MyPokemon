@@ -40,9 +40,13 @@ class PokemonHomeCoordinator: BaseCoordinator, PokemonHomeCoordinatorProtocol {
     }
 
     func showPokemonDetail(id: Int) {
-        // TODO: 實作詳細頁面跳轉
-        // 當需要跳轉到詳細頁面時，在這裡建立 DetailCoordinator 並執行
-        print("Navigate to Pokemon Detail: \(id)")
+        let detailCoordinator = PokeDetailCoordinator(
+            pokemonId: id,
+            navigationController: navigationController,
+            apiService: apiService,
+            favoritesManager: favoritesManager
+        )
+        start(coordinator: detailCoordinator)
     }
 
     func showPokemonList() {

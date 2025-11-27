@@ -1,0 +1,139 @@
+//
+//  PokeDetailViewModel.swift
+//  MyPokemon
+//
+//  Created on 2025-11-27.
+//
+
+import Foundation
+import Combine
+
+// MARK: - Pokemon Detail Item (用於 UI 顯示)
+
+struct PokemonDetailItemModel {
+    let id: Int
+    let name: String
+    let imageURL: String?
+    let height: Int
+    let weight: Int
+    let baseExperience: Int?
+    let abilities: [String]
+    let types: [String]
+    let stats: [StatItem]
+    var isFavorite: Bool
+}
+
+struct StatItem {
+    let name: String
+    let baseStat: Int
+    let effort: Int
+}
+
+// MARK: - ViewModel Protocol
+
+protocol PokeDetailViewModelProtocol: AnyObject {
+    func loadPokemonDetail()
+    func toggleFavorite()
+}
+
+// MARK: - ViewModel Implementation
+
+class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
+
+    // MARK: - Published Properties
+
+    @Published var pokemon: PokemonDetailItemModel?
+    @Published var isLoading: Bool = false
+    @Published var errorMessage: String?
+
+    // MARK: - Private Properties
+
+    private let pokemonId: Int
+    private let apiService: PokeAPIServiceProtocol
+    private let favoritesManager: FavoritesManagerProtocol
+    private weak var coordinator: PokeDetailCoordinatorProtocol?
+    private let dataStore = PokeDetailDataStore()
+
+    // MARK: - Initialization
+
+    init(
+        pokemonId: Int,
+        apiService: PokeAPIServiceProtocol,
+        favoritesManager: FavoritesManagerProtocol,
+        coordinator: PokeDetailCoordinatorProtocol?
+    ) {
+        self.pokemonId = pokemonId
+        self.apiService = apiService
+        self.favoritesManager = favoritesManager
+        self.coordinator = coordinator
+    }
+
+    // MARK: - Public Methods
+
+    /// 載入 Pokemon 詳細資訊
+    func loadPokemonDetail() {
+        guard !isLoading else { return }
+        isLoading = true
+
+        Task {
+            do {
+                // 1. 取得 Pokemon 詳細資料（背景執行緒）
+                let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
+
+                // 2. 轉換為 UI Model
+                let item = PokemonDetailItemModel(
+                    id: detail.id,
+                    name: detail.name.capitalized,
+                    imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
+                    height: detail.height,
+                    weight: detail.weight,
+                    baseExperience: detail.baseExperience,
+                    abilities: detail.abilities.map { $0.ability.name.capitalized },
+                    types: detail.types.map { $0.type.name.capitalized },
+                    stats: detail.stats.map { StatItem(
+                        name: $0.stat.name.capitalized,
+                        baseStat: $0.baseStat,
+                        effort: $0.effort
+                    )},
+                    isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                )
+
+                // 3. 更新 Actor 資料
+                await dataStore.updatePokemon(item)
+
+                // 4. 切回 MainActor 更新 UI
+                await MainActor.run { [weak self] in
+                    guard let self = self else { return }
+                    self.pokemon = item
+                    self.isLoading = false
+                }
+
+            } catch {
+                await MainActor.run { [weak self] in
+                    self?.isLoading = false
+                    self?.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// 切換收藏狀態
+    func toggleFavorite() {
+        Task {
+            guard let pokemon = pokemon else { return }
+
+            // 切換收藏狀態
+            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
+            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
+
+            // 更新 Actor 資料
+            await dataStore.updateFavoriteStatus(isFavorite: isFavorite)
+
+            // 切回 MainActor 更新 UI
+            await MainActor.run { [weak self] in
+                guard let self = self else { return }
+                self.pokemon?.isFavorite = isFavorite
+            }
+        }
+    }
+}
