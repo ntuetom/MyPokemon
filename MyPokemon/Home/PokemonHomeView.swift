@@ -11,6 +11,9 @@ import SnapKit
 protocol PokemonHomeViewDelegate: AnyObject {
     func didSelectPokemon(at index: Int)
     func didTapFavoriteButton(at index: Int)
+    func didTapFeaturedSeeMore()
+    func didTapTypesSeeMore()
+    func didTapRegionsSeeMore()
 }
 
 class PokemonHomeView: UIView {
@@ -36,12 +39,27 @@ class PokemonHomeView: UIView {
         return view
     }()
 
+    // Featured Pokemon Section Header
+    private let featuredSectionHeaderView: UIView = {
+        let view = UIView()
+        return view
+    }()
+
     private let featuredSectionTitleLabel: UILabel = {
         let label = UILabel()
         label.text = "Featured Pokemon"
         label.font = .systemFont(ofSize: 20, weight: .bold)
         label.textColor = .black
         return label
+    }()
+
+    private lazy var featuredSeeMoreButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("See more", for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        button.setTitleColor(.systemBlue, for: .normal)
+        button.addTarget(self, action: #selector(featuredSeeMoreTapped), for: .touchUpInside)
+        return button
     }()
 
     private lazy var featuredCollectionView: UICollectionView = {
@@ -61,12 +79,27 @@ class PokemonHomeView: UIView {
         return collectionView
     }()
 
+    // Types Section Header
+    private let typesSectionHeaderView: UIView = {
+        let view = UIView()
+        return view
+    }()
+
     private let typesSectionTitleLabel: UILabel = {
         let label = UILabel()
         label.text = "Types"
         label.font = .systemFont(ofSize: 20, weight: .bold)
         label.textColor = .black
         return label
+    }()
+
+    private lazy var typesSeeMoreButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("See more", for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        button.setTitleColor(.systemBlue, for: .normal)
+        button.addTarget(self, action: #selector(typesSeeMoreTapped), for: .touchUpInside)
+        return button
     }()
 
     private lazy var typesCollectionView: UICollectionView = {
@@ -86,12 +119,27 @@ class PokemonHomeView: UIView {
         return collectionView
     }()
 
+    // Regions Section Header
+    private let regionsSectionHeaderView: UIView = {
+        let view = UIView()
+        return view
+    }()
+
     private let regionsSectionTitleLabel: UILabel = {
         let label = UILabel()
         label.text = "Regions"
         label.font = .systemFont(ofSize: 20, weight: .bold)
         label.textColor = .black
         return label
+    }()
+
+    private lazy var regionsSeeMoreButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.setTitle("See more", for: .normal)
+        button.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        button.setTitleColor(.systemBlue, for: .normal)
+        button.addTarget(self, action: #selector(regionsSeeMoreTapped), for: .touchUpInside)
+        return button
     }()
 
     private lazy var regionsCollectionView: UICollectionView = {
@@ -130,11 +178,23 @@ class PokemonHomeView: UIView {
 
         addSubview(scrollView)
         scrollView.addSubview(contentView)
-        contentView.addSubview(featuredSectionTitleLabel)
+
+        // Featured Pokemon Section
+        contentView.addSubview(featuredSectionHeaderView)
+        featuredSectionHeaderView.addSubview(featuredSectionTitleLabel)
+        featuredSectionHeaderView.addSubview(featuredSeeMoreButton)
         contentView.addSubview(featuredCollectionView)
-        contentView.addSubview(typesSectionTitleLabel)
+
+        // Types Section
+        contentView.addSubview(typesSectionHeaderView)
+        typesSectionHeaderView.addSubview(typesSectionTitleLabel)
+        typesSectionHeaderView.addSubview(typesSeeMoreButton)
         contentView.addSubview(typesCollectionView)
-        contentView.addSubview(regionsSectionTitleLabel)
+
+        // Regions Section
+        contentView.addSubview(regionsSectionHeaderView)
+        regionsSectionHeaderView.addSubview(regionsSectionTitleLabel)
+        regionsSectionHeaderView.addSubview(regionsSeeMoreButton)
         contentView.addSubview(regionsCollectionView)
     }
 
@@ -148,35 +208,65 @@ class PokemonHomeView: UIView {
             make.width.equalToSuperview()
         }
 
-        featuredSectionTitleLabel.snp.makeConstraints { make in
+        // Featured Pokemon Section Header
+        featuredSectionHeaderView.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(16)
             make.leading.trailing.equalToSuperview().inset(16)
+            make.height.equalTo(28)
+        }
+
+        featuredSectionTitleLabel.snp.makeConstraints { make in
+            make.leading.centerY.equalToSuperview()
+        }
+
+        featuredSeeMoreButton.snp.makeConstraints { make in
+            make.trailing.centerY.equalToSuperview()
         }
 
         featuredCollectionView.snp.makeConstraints { make in
-            make.top.equalTo(featuredSectionTitleLabel.snp.bottom).offset(12)
+            make.top.equalTo(featuredSectionHeaderView.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(256) // 3 個 item * 80 + 2 個間距 * 8
         }
 
-        typesSectionTitleLabel.snp.makeConstraints { make in
+        // Types Section Header
+        typesSectionHeaderView.snp.makeConstraints { make in
             make.top.equalTo(featuredCollectionView.snp.bottom).offset(24)
             make.leading.trailing.equalToSuperview().inset(16)
+            make.height.equalTo(28)
+        }
+
+        typesSectionTitleLabel.snp.makeConstraints { make in
+            make.leading.centerY.equalToSuperview()
+        }
+
+        typesSeeMoreButton.snp.makeConstraints { make in
+            make.trailing.centerY.equalToSuperview()
         }
 
         typesCollectionView.snp.makeConstraints { make in
-            make.top.equalTo(typesSectionTitleLabel.snp.bottom).offset(12)
+            make.top.equalTo(typesSectionHeaderView.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(120) // 正方形 Cell 的高度（約螢幕寬度的三分之一）
         }
 
-        regionsSectionTitleLabel.snp.makeConstraints { make in
+        // Regions Section Header
+        regionsSectionHeaderView.snp.makeConstraints { make in
             make.top.equalTo(typesCollectionView.snp.bottom).offset(24)
             make.leading.trailing.equalToSuperview().inset(16)
+            make.height.equalTo(28)
+        }
+
+        regionsSectionTitleLabel.snp.makeConstraints { make in
+            make.leading.centerY.equalToSuperview()
+        }
+
+        regionsSeeMoreButton.snp.makeConstraints { make in
+            make.trailing.centerY.equalToSuperview()
         }
 
         regionsCollectionView.snp.makeConstraints { make in
-            make.top.equalTo(regionsSectionTitleLabel.snp.bottom).offset(12)
+            make.top.equalTo(regionsSectionHeaderView.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(540) // 三列 Cell 的總高度（每列約 168，加上兩個行間距 16）
             make.bottom.equalToSuperview().offset(-16)
@@ -322,5 +412,22 @@ extension PokemonHomeView: UICollectionViewDelegateFlowLayout {
         default:
             return CGSize.zero
         }
+    }
+}
+
+// MARK: - Actions
+
+extension PokemonHomeView {
+
+    @objc private func featuredSeeMoreTapped() {
+        delegate?.didTapFeaturedSeeMore()
+    }
+
+    @objc private func typesSeeMoreTapped() {
+        delegate?.didTapTypesSeeMore()
+    }
+
+    @objc private func regionsSeeMoreTapped() {
+        delegate?.didTapRegionsSeeMore()
     }
 }

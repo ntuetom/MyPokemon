@@ -99,5 +99,20 @@ extension PokemonHomeViewController: PokemonHomeViewDelegate {
     func didTapFavoriteButton(at index: Int) {
         viewModel.toggleFavorite(at: index)
     }
+
+    func didTapFeaturedSeeMore() {
+        // TODO: Navigate to Pokemon List
+        print("Featured See More tapped")
+    }
+
+    func didTapTypesSeeMore() {
+        // TODO: Navigate to Types List
+        print("Types See More tapped")
+    }
+
+    func didTapRegionsSeeMore() {
+        // TODO: Navigate to Regions List
+        print("Regions See More tapped")
+    }
 }
 
