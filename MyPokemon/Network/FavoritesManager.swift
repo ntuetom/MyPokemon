@@ -19,17 +19,20 @@ class FavoritesManager: FavoritesManagerProtocol {
 
     static let shared = FavoritesManager()
 
-    private let favoritesKey = "FavoritePokemonIds"
+    private let favoritesKey = "FavoritePokemonDictionary"
     private let userDefaults: UserDefaults
+
+    // 使用 Dictionary 快取，避免重複讀取 UserDefaults
+    private var favoritesCache: [Int: Bool] = [:]
 
     private init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
+        self.favoritesCache = loadFavorites()
     }
 
-    /// 檢查 Pokemon 是否已收藏
+    /// 檢查 Pokemon 是否已收藏 - O(1) 時間複雜度
     func isFavorite(pokemonId: Int) -> Bool {
-        let favorites = getAllFavorites()
-        return favorites.contains(pokemonId)
+        return favoritesCache[pokemonId] == true
     }
 
     /// 切換收藏狀態
@@ -41,30 +44,55 @@ class FavoritesManager: FavoritesManagerProtocol {
         }
     }
 
-    /// 新增收藏
+    /// 新增收藏 - O(1) 時間複雜度
     func addFavorite(pokemonId: Int) {
-        var favorites = getAllFavorites()
-        if !favorites.contains(pokemonId) {
-            favorites.append(pokemonId)
-            saveFavorites(favorites)
-        }
+        favoritesCache[pokemonId] = true
+        saveFavorite(pokemonId: pokemonId, isFavorite: true)
     }
 
-    /// 移除收藏
+    /// 移除收藏 - O(1) 時間複雜度
     func removeFavorite(pokemonId: Int) {
-        var favorites = getAllFavorites()
-        favorites.removeAll { $0 == pokemonId }
-        saveFavorites(favorites)
+        favoritesCache.removeValue(forKey: pokemonId)
+        saveFavorite(pokemonId: pokemonId, isFavorite: false)
     }
 
-    /// 取得所有收藏
+    /// 取得所有收藏的 ID 列表（排序後）
     func getAllFavorites() -> [Int] {
-        return userDefaults.array(forKey: favoritesKey) as? [Int] ?? []
+        return Array(favoritesCache.keys).sorted()
     }
 
     // MARK: - Private Methods
 
-    private func saveFavorites(_ favorites: [Int]) {
-        userDefaults.set(favorites, forKey: favoritesKey)
+    /// 從 UserDefaults 載入收藏資料
+    private func loadFavorites() -> [Int: Bool] {
+        guard let dict = userDefaults.dictionary(forKey: favoritesKey) as? [String: Bool] else {
+            return [:]
+        }
+
+        // 將 String key 轉換回 Int
+        var favorites: [Int: Bool] = [:]
+        for (key, value) in dict {
+            if let pokemonId = Int(key) {
+                favorites[pokemonId] = value
+            }
+        }
+        return favorites
+    }
+
+    /// 儲存單一收藏狀態到 UserDefaults（只更新變動的 key）
+    private func saveFavorite(pokemonId: Int, isFavorite: Bool) {
+        // 取得現有的 Dictionary
+        var dict = userDefaults.dictionary(forKey: favoritesKey) as? [String: Bool] ?? [:]
+
+        // 只更新變動的 key
+        let key = String(pokemonId)
+        if isFavorite {
+            dict[key] = true
+        } else {
+            dict.removeValue(forKey: key)
+        }
+
+        // 儲存回 UserDefaults
+        userDefaults.set(dict, forKey: favoritesKey)
     }
 }
