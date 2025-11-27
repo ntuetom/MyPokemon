@@ -46,14 +46,12 @@ class PokemonHomeCoordinator: BaseCoordinator, PokemonHomeCoordinatorProtocol {
     }
 
     func showPokemonList() {
-        // 創建 SwiftUI View
-        let pokeListView = PokeListViewController()
-
-        // 使用 UIHostingController 包裝 SwiftUI View
-        let hostingController = UIHostingController(rootView: pokeListView)
-        hostingController.title = "Pokemon List"
-
-        // 導航到列表頁面
-        navigationController.pushViewController(hostingController, animated: true)
+        // 創建並啟動 PokeListCoordinator
+        let listCoordinator = PokeListCoordinator(
+            navigationController: navigationController,
+            apiService: apiService,
+            favoritesManager: favoritesManager
+        )
+        start(coordinator: listCoordinator)
     }
 }

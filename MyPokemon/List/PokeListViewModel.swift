@@ -1,0 +1,187 @@
+//
+//  PokeListViewModel.swift
+//  MyPokemon
+//
+//  Created on 2025-11-27.
+//
+
+import Foundation
+import Combine
+
+// MARK: - Pokemon List Item (用於 UI 顯示)
+
+struct PokemonListItemModel: Identifiable {
+    let id: Int
+    let name: String
+    let imageURL: String?
+    let types: [String]
+    var isFavorite: Bool
+}
+
+// MARK: - ViewModel Protocol
+
+protocol PokeListViewModelProtocol: AnyObject {
+    func loadPokemons()
+    func loadMorePokemons()
+    func toggleFavorite(at index: Int)
+    func didSelectPokemon(at index: Int)
+}
+
+// MARK: - ViewModel Implementation
+
+class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
+
+    // MARK: - Published Properties
+
+    @Published var pokemons: [PokemonListItemModel] = []
+    @Published var isLoading: Bool = false
+    @Published var errorMessage: String?
+
+    // MARK: - Private Properties
+
+    private let apiService: PokeAPIServiceProtocol
+    private let favoritesManager: FavoritesManagerProtocol
+    private weak var coordinator: PokeListCoordinatorProtocol?
+    private let dataStore = PokeListDataStore()
+
+    // 分頁參數
+    private var currentOffset: Int = 0
+    private let pageSize: Int = 20
+
+    // MARK: - Initialization
+
+    init(
+        apiService: PokeAPIServiceProtocol,
+        favoritesManager: FavoritesManagerProtocol,
+        coordinator: PokeListCoordinatorProtocol?
+    ) {
+        self.apiService = apiService
+        self.favoritesManager = favoritesManager
+        self.coordinator = coordinator
+    }
+
+    // MARK: - Public Methods
+
+    /// 載入 Pokemon 列表
+    func loadPokemons() {
+        guard !isLoading else { return }
+        isLoading = true
+        Task {
+
+            do {
+                // 1. 取得 Pokemon 列表（背景執行緒）
+                let response = try await apiService.fetchPokemonList(limit: pageSize, offset: 0)
+
+                // 2. 取得每個 Pokemon 的詳細資料（背景執行緒）
+                var items: [PokemonListItemModel] = []
+
+                for (index, _) in response.results.enumerated() {
+                    let pokemonId = index + 1
+                    let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
+
+                    let item = PokemonListItemModel(
+                        id: detail.id,
+                        name: detail.name.capitalized,
+                        imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
+                        types: detail.types.map { $0.type.name.capitalized },
+                        isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                    )
+                    items.append(item)
+                }
+
+                // 3. 更新 Actor 資料
+                let newPokemons = await dataStore.updatePokemons(items)
+
+                // 4. 切回 MainActor 更新 UI
+                await MainActor.run { [weak self] in
+                    guard let self = self else { return }
+                    self.pokemons = newPokemons
+                    self.currentOffset = self.pageSize
+                    self.isLoading = false
+                }
+
+            } catch {
+                await MainActor.run { [weak self] in
+                    self?.isLoading = false
+                    self?.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// 載入更多 Pokemon（分頁）
+    func loadMorePokemons() {
+        guard !isLoading else { return }
+        isLoading = true
+        
+        Task {
+
+            do {
+                // 1. 取得下一頁 Pokemon 列表
+                let response = try await apiService.fetchPokemonList(limit: pageSize, offset: currentOffset)
+
+                // 2. 取得每個 Pokemon 的詳細資料
+                var items: [PokemonListItemModel] = []
+
+                for (index, _) in response.results.enumerated() {
+                    let pokemonId = currentOffset + index + 1
+                    let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
+
+                    let item = PokemonListItemModel(
+                        id: detail.id,
+                        name: detail.name.capitalized,
+                        imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
+                        types: detail.types.map { $0.type.name.capitalized },
+                        isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                    )
+                    items.append(item)
+                }
+
+                // 3. 更新 Actor 資料（追加）
+                let allPokemons = await dataStore.appendPokemons(items)
+
+                // 4. 切回 MainActor 更新 UI
+                await MainActor.run { [weak self] in
+                    guard let self = self else { return }
+                    self.pokemons = allPokemons
+                    self.currentOffset += self.pageSize
+                    self.isLoading = false
+                }
+
+            } catch {
+                await MainActor.run { [weak self] in
+                    self?.isLoading = false
+                    self?.errorMessage = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// 切換收藏狀態
+    func toggleFavorite(at index: Int) {
+        Task {
+            guard index < pokemons.count else { return }
+            let pokemon = pokemons[index]
+
+            // 切換收藏狀態
+            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
+            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
+
+            // 更新 Actor 資料
+            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+
+            // 切回 MainActor 更新 UI
+            await MainActor.run { [weak self] in
+                guard let self = self, index < self.pokemons.count else { return }
+                self.pokemons[index].isFavorite = isFavorite
+            }
+        }
+    }
+
+    /// 點擊 Pokemon Cell
+    func didSelectPokemon(at index: Int) {
+        guard index < pokemons.count else { return }
+        let pokemon = pokemons[index]
+        coordinator?.showPokemonDetail(id: pokemon.id)
+    }
+}
