@@ -13,11 +13,16 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-        
+
         guard let windowScene = (scene as? UIWindowScene) else { return }
         window = UIWindow(windowScene: windowScene)
-        let rootVC = PokemonHomeViewController()
-        let navigationVC = UINavigationController(rootViewController: rootVC)
+
+        // 使用 Coordinator 模式初始化
+        let navigationVC = UINavigationController()
+        let coordinator = PokemonHomeCoordinator(navigationController: navigationVC)
+        let rootVC = coordinator.start()
+        navigationVC.viewControllers = [rootVC]
+
         window?.rootViewController = navigationVC
         window?.makeKeyAndVisible()
     }

@@ -1,0 +1,267 @@
+//
+//  FeaturedPokemonCell.swift
+//  MyPokemon
+//
+//  Created on 2025-11-27.
+//
+
+import UIKit
+import SnapKit
+
+class FeaturedPokemonCell: UICollectionViewCell {
+
+    // MARK: - Properties
+
+    static let identifier = "FeaturedPokemonCell"
+
+    var onFavoriteButtonTapped: (() -> Void)?
+
+    // MARK: - UI Components
+
+    private let containerView: UIView = {
+        let view = UIView()
+        view.backgroundColor = .white
+        view.layer.cornerRadius = 12
+        view.layer.shadowColor = UIColor.black.cgColor
+        view.layer.shadowOpacity = 0.1
+        view.layer.shadowOffset = CGSize(width: 0, height: 2)
+        view.layer.shadowRadius = 4
+        return view
+    }()
+
+    // 第一欄：圖片容器（灰色背景）
+    private let imageContainerView: UIView = {
+        let view = UIView()
+        view.backgroundColor = .systemGray6
+        view.layer.cornerRadius = 8
+        view.clipsToBounds = true
+        return view
+    }()
+
+    private let pokemonImageView: UIImageView = {
+        let imageView = UIImageView()
+        imageView.contentMode = .scaleAspectFit
+        imageView.clipsToBounds = true
+        return imageView
+    }()
+
+    // 第二欄：資訊容器
+    private let infoContainerView: UIView = {
+        let view = UIView()
+        return view
+    }()
+
+    private let idLabel: UILabel = {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .gray
+        return label
+    }()
+
+    private let nameLabel: UILabel = {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 14, weight: .bold)
+        label.textColor = .black
+        label.numberOfLines = 1
+        return label
+    }()
+
+    private let typeStackView: UIStackView = {
+        let stackView = UIStackView()
+        stackView.axis = .horizontal
+        stackView.spacing = 4
+        stackView.distribution = .fillProportionally
+        return stackView
+    }()
+
+    // 第三欄：收藏按鈕
+    private let favoriteButton: UIButton = {
+        let button = UIButton(type: .system)
+        button.tintColor = .systemRed
+        button.setImage(UIImage(systemName: "heart"), for: .normal)
+        button.setImage(UIImage(systemName: "heart.fill"), for: .selected)
+        return button
+    }()
+
+    // MARK: - Initialization
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        setupUI()
+        setupConstraints()
+        setupActions()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: - Setup
+
+    private func setupUI() {
+        contentView.addSubview(containerView)
+
+        // 第一欄：圖片
+        containerView.addSubview(imageContainerView)
+        imageContainerView.addSubview(pokemonImageView)
+
+        // 第二欄：資訊
+        containerView.addSubview(infoContainerView)
+        infoContainerView.addSubview(idLabel)
+        infoContainerView.addSubview(nameLabel)
+        infoContainerView.addSubview(typeStackView)
+
+        // 第三欄：收藏按鈕
+        containerView.addSubview(favoriteButton)
+    }
+
+    private func setupConstraints() {
+        containerView.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(4)
+        }
+
+        // 第一欄：圖片容器（灰色正方形）
+        imageContainerView.snp.makeConstraints { make in
+            make.leading.equalToSuperview().offset(12)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(60)
+        }
+
+        pokemonImageView.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.width.height.equalTo(50)
+        }
+
+        // 第二欄：資訊容器
+        infoContainerView.snp.makeConstraints { make in
+            make.leading.equalTo(imageContainerView.snp.trailing).offset(12)
+            make.centerY.equalToSuperview()
+            make.trailing.equalTo(favoriteButton.snp.leading).offset(-8)
+        }
+
+        // ID 和名稱在上方
+        idLabel.snp.makeConstraints { make in
+            make.top.equalToSuperview()
+            make.leading.trailing.equalToSuperview()
+        }
+
+        nameLabel.snp.makeConstraints { make in
+            make.top.equalTo(idLabel.snp.bottom).offset(2)
+            make.leading.trailing.equalToSuperview()
+        }
+
+        // 屬性在下方
+        typeStackView.snp.makeConstraints { make in
+            make.top.equalTo(nameLabel.snp.bottom).offset(6)
+            make.leading.trailing.equalToSuperview()
+            make.bottom.equalToSuperview()
+            make.height.equalTo(18)
+        }
+
+        // 第三欄：收藏按鈕置中
+        favoriteButton.snp.makeConstraints { make in
+            make.trailing.equalToSuperview().offset(-12)
+            make.centerY.equalToSuperview()
+            make.width.height.equalTo(30)
+        }
+    }
+
+    private func setupActions() {
+        favoriteButton.addTarget(self, action: #selector(favoriteButtonTapped), for: .touchUpInside)
+    }
+
+    // MARK: - Configuration
+
+    func configure(with item: FeaturedPokemonItem) {
+        idLabel.text = "#\(String(format: "%03d", item.id))"
+        nameLabel.text = item.name
+        favoriteButton.isSelected = item.isFavorite
+
+        // 載入圖片
+        if let imageURLString = item.imageURL, let imageURL = URL(string: imageURLString) {
+            loadImage(from: imageURL)
+        } else {
+            pokemonImageView.image = UIImage(systemName: "photo")
+        }
+
+        // 設定屬性標籤
+        setupTypeLabels(types: item.types)
+    }
+
+    private func setupTypeLabels(types: [String]) {
+        // 清除舊的標籤
+        typeStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+
+        // 最多顯示 2 個屬性
+        let displayTypes = Array(types.prefix(2))
+
+        for type in displayTypes {
+            let typeLabel = UILabel()
+            typeLabel.text = type
+            typeLabel.font = .systemFont(ofSize: 9, weight: .medium)
+            typeLabel.textColor = .white
+            typeLabel.backgroundColor = getTypeColor(for: type)
+            typeLabel.textAlignment = .center
+            typeLabel.layer.cornerRadius = 6
+            typeLabel.clipsToBounds = true
+            typeStackView.addArrangedSubview(typeLabel)
+
+            // 設定寬度限制
+            typeLabel.snp.makeConstraints { make in
+                make.height.equalTo(18)
+            }
+        }
+    }
+
+    private func getTypeColor(for type: String) -> UIColor {
+        switch type.lowercased() {
+        case "fire": return UIColor(red: 0.93, green: 0.51, blue: 0.19, alpha: 1.0)
+        case "water": return UIColor(red: 0.39, green: 0.56, blue: 0.93, alpha: 1.0)
+        case "grass": return UIColor(red: 0.48, green: 0.78, blue: 0.30, alpha: 1.0)
+        case "electric": return UIColor(red: 0.98, green: 0.82, blue: 0.25, alpha: 1.0)
+        case "psychic": return UIColor(red: 0.98, green: 0.33, blue: 0.45, alpha: 1.0)
+        case "ice": return UIColor(red: 0.60, green: 0.85, blue: 0.85, alpha: 1.0)
+        case "dragon": return UIColor(red: 0.44, green: 0.21, blue: 0.98, alpha: 1.0)
+        case "dark": return UIColor(red: 0.44, green: 0.35, blue: 0.30, alpha: 1.0)
+        case "fairy": return UIColor(red: 0.85, green: 0.52, blue: 0.73, alpha: 1.0)
+        case "normal": return UIColor(red: 0.66, green: 0.66, blue: 0.47, alpha: 1.0)
+        case "fighting": return UIColor(red: 0.75, green: 0.19, blue: 0.15, alpha: 1.0)
+        case "flying": return UIColor(red: 0.66, green: 0.56, blue: 0.95, alpha: 1.0)
+        case "poison": return UIColor(red: 0.64, green: 0.25, blue: 0.64, alpha: 1.0)
+        case "ground": return UIColor(red: 0.89, green: 0.75, blue: 0.42, alpha: 1.0)
+        case "rock": return UIColor(red: 0.72, green: 0.63, blue: 0.36, alpha: 1.0)
+        case "bug": return UIColor(red: 0.66, green: 0.71, blue: 0.13, alpha: 1.0)
+        case "ghost": return UIColor(red: 0.44, green: 0.35, blue: 0.60, alpha: 1.0)
+        case "steel": return UIColor(red: 0.72, green: 0.72, blue: 0.81, alpha: 1.0)
+        default: return .systemGray
+        }
+    }
+
+    private func loadImage(from url: URL) {
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
+            guard let data = data, error == nil, let image = UIImage(data: data) else {
+                return
+            }
+            DispatchQueue.main.async {
+                self?.pokemonImageView.image = image
+            }
+        }.resume()
+    }
+
+    // MARK: - Actions
+
+    @objc private func favoriteButtonTapped() {
+        onFavoriteButtonTapped?()
+    }
+
+    // MARK: - Reuse
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        pokemonImageView.image = nil
+        idLabel.text = nil
+        nameLabel.text = nil
+        favoriteButton.isSelected = false
+        typeStackView.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    }
+}
