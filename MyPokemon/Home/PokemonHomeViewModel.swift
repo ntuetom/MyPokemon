@@ -17,17 +17,28 @@ struct FeaturedPokemonItem {
     var isFavorite: Bool
 }
 
+// MARK: - Region Item (用於 UI 顯示)
+
+struct RegionItem {
+    let id: Int
+    let name: String
+    let locationCount: Int
+}
+
 // MARK: - ViewModel Protocol
 
 protocol PokemonHomeViewModelProtocol: AnyObject {
     var featuredPokemons: [FeaturedPokemonItem] { get }
     var types: [TypeListItem] { get }
+    var regions: [RegionItem] { get }
     var onDataUpdated: ((Int?) -> Void)? { get set }
     var onTypesUpdated: (() -> Void)? { get set }
+    var onRegionsUpdated: (() -> Void)? { get set }
     var onError: ((String) -> Void)? { get set }
 
     func loadFeaturedPokemons()
     func loadTypes()
+    func loadRegions()
     func toggleFavorite(at index: Int)
     func didSelectPokemon(at index: Int)
 }
@@ -44,9 +55,11 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     private(set) var featuredPokemons: [FeaturedPokemonItem] = []
     private(set) var types: [TypeListItem] = []
+    private(set) var regions: [RegionItem] = []
 
     var onDataUpdated: ((Int?) -> Void)?
     var onTypesUpdated: (() -> Void)?
+    var onRegionsUpdated: (() -> Void)?
     var onError: ((String) -> Void)?
 
     // MARK: - Initialization
@@ -124,6 +137,38 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                 let response = try await apiService.fetchTypeList(limit: 6, offset: 0)
                 self.types = response.results
                 self.onTypesUpdated?()
+            } catch {
+                self.onError?(error.localizedDescription)
+            }
+        }
+    }
+
+    /// 載入前 6 個 Regions
+    func loadRegions() {
+        Task { @MainActor in
+            do {
+                // 1. 取得前 6 個 Region 列表
+                let response = try await apiService.fetchRegionList()
+                let regionList = Array(response.results.prefix(6))
+
+                // 2. 取得每個 Region 的詳細資料
+                var items: [RegionItem] = []
+
+                for (index, _) in regionList.enumerated() {
+                    let regionId = index + 1 // Region ID 從 1 開始
+                    let detail = try await apiService.fetchRegionDetail(id: regionId)
+
+                    let item = RegionItem(
+                        id: detail.id,
+                        name: detail.name.capitalized,
+                        locationCount: detail.locations.count
+                    )
+                    items.append(item)
+                }
+
+                self.regions = items
+                self.onRegionsUpdated?()
+
             } catch {
                 self.onError?(error.localizedDescription)
             }

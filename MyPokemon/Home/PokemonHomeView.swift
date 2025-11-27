@@ -21,6 +21,7 @@ class PokemonHomeView: UIView {
 
     private var featuredPokemons: [FeaturedPokemonItem] = []
     private var types: [TypeListItem] = []
+    private var regions: [RegionItem] = []
 
     // MARK: - UI Components
 
@@ -85,6 +86,31 @@ class PokemonHomeView: UIView {
         return collectionView
     }()
 
+    private let regionsSectionTitleLabel: UILabel = {
+        let label = UILabel()
+        label.text = "Regions"
+        label.font = .systemFont(ofSize: 20, weight: .bold)
+        label.textColor = .black
+        return label
+    }()
+
+    private lazy var regionsCollectionView: UICollectionView = {
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .vertical
+        layout.minimumLineSpacing = 16 // 行間距
+        layout.minimumInteritemSpacing = 16 // 列間距
+        layout.sectionInset = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: 16)
+
+        let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        collectionView.backgroundColor = .clear
+        collectionView.isScrollEnabled = false // 禁用滑動，讓外層 ScrollView 處理
+        collectionView.delegate = self
+        collectionView.dataSource = self
+        collectionView.register(RegionCell.self, forCellWithReuseIdentifier: RegionCell.identifier)
+        collectionView.tag = 2 // Regions Collection View
+        return collectionView
+    }()
+
     // MARK: - Initialization
 
     override init(frame: CGRect) {
@@ -108,6 +134,8 @@ class PokemonHomeView: UIView {
         contentView.addSubview(featuredCollectionView)
         contentView.addSubview(typesSectionTitleLabel)
         contentView.addSubview(typesCollectionView)
+        contentView.addSubview(regionsSectionTitleLabel)
+        contentView.addSubview(regionsCollectionView)
     }
 
     private func setupConstraints() {
@@ -140,6 +168,17 @@ class PokemonHomeView: UIView {
             make.top.equalTo(typesSectionTitleLabel.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
             make.height.equalTo(120) // 正方形 Cell 的高度（約螢幕寬度的三分之一）
+        }
+
+        regionsSectionTitleLabel.snp.makeConstraints { make in
+            make.top.equalTo(typesCollectionView.snp.bottom).offset(24)
+            make.leading.trailing.equalToSuperview().inset(16)
+        }
+
+        regionsCollectionView.snp.makeConstraints { make in
+            make.top.equalTo(regionsSectionTitleLabel.snp.bottom).offset(12)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(540) // 三列 Cell 的總高度（每列約 168，加上兩個行間距 16）
             make.bottom.equalToSuperview().offset(-16)
         }
     }
@@ -163,6 +202,11 @@ class PokemonHomeView: UIView {
         self.types = types
         typesCollectionView.reloadData()
     }
+
+    func updateRegions(_ regions: [RegionItem]) {
+        self.regions = regions
+        regionsCollectionView.reloadData()
+    }
 }
 
 // MARK: - UICollectionViewDataSource
@@ -170,18 +214,21 @@ class PokemonHomeView: UIView {
 extension PokemonHomeView: UICollectionViewDataSource {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        if collectionView.tag == 0 {
-            // Featured Pokemon Collection View
+        switch collectionView.tag {
+        case 0: // Featured Pokemon Collection View
             return featuredPokemons.count
-        } else {
-            // Types Collection View
+        case 1: // Types Collection View
             return types.count
+        case 2: // Regions Collection View
+            return regions.count
+        default:
+            return 0
         }
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        if collectionView.tag == 0 {
-            // Featured Pokemon Cell
+        switch collectionView.tag {
+        case 0: // Featured Pokemon Cell
             guard let cell = collectionView.dequeueReusableCell(
                 withReuseIdentifier: FeaturedPokemonCell.identifier,
                 for: indexPath
@@ -197,8 +244,8 @@ extension PokemonHomeView: UICollectionViewDataSource {
             }
 
             return cell
-        } else {
-            // Type Cell
+
+        case 1: // Type Cell
             guard let cell = collectionView.dequeueReusableCell(
                 withReuseIdentifier: TypeCell.identifier,
                 for: indexPath
@@ -210,6 +257,22 @@ extension PokemonHomeView: UICollectionViewDataSource {
             cell.configure(with: type)
 
             return cell
+
+        case 2: // Region Cell
+            guard let cell = collectionView.dequeueReusableCell(
+                withReuseIdentifier: RegionCell.identifier,
+                for: indexPath
+            ) as? RegionCell else {
+                return UICollectionViewCell()
+            }
+
+            let region = regions[indexPath.item]
+            cell.configure(with: region)
+
+            return cell
+
+        default:
+            return UICollectionViewCell()
         }
     }
 }
@@ -236,19 +299,28 @@ extension PokemonHomeView: UICollectionViewDelegateFlowLayout {
         layout collectionViewLayout: UICollectionViewLayout,
         sizeForItemAt indexPath: IndexPath
     ) -> CGSize {
-        if collectionView.tag == 0 {
-            // Featured Pokemon Collection View
+        let screenWidth = UIScreen.main.bounds.width
+
+        switch collectionView.tag {
+        case 0: // Featured Pokemon Collection View
             // 橫向滾動，每個 Column 有 3 個橫條 item
             // 寬度：螢幕寬度的 85%，讓使用者可以看到下一個 Column
             let width = collectionView.bounds.width * 0.85
             let height: CGFloat = 80
             return CGSize(width: width, height: height)
-        } else {
-            // Types Collection View
+
+        case 1: // Types Collection View
             // 正方形 Cell，大小約是螢幕寬度的三分之一
-            let screenWidth = UIScreen.main.bounds.width
             let size = (screenWidth - 16 * 2 - 20 * 2) / 3 // 減去左右邊距和間距
             return CGSize(width: size, height: size)
+
+        case 2: // Regions Collection View
+            // 正方形 Cell，大小約是螢幕寬度的一半
+            let size = (screenWidth - 16 * 2 - 16) / 2 // 減去左右邊距和一個間距
+            return CGSize(width: size, height: size)
+
+        default:
+            return CGSize.zero
         }
     }
 }

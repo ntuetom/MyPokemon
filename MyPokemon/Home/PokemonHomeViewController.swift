@@ -41,6 +41,7 @@ class PokemonHomeViewController: UIViewController {
         // 載入資料
         viewModel.loadFeaturedPokemons()
         viewModel.loadTypes()
+        viewModel.loadRegions()
     }
 
     // MARK: - Setup
@@ -60,6 +61,12 @@ class PokemonHomeViewController: UIViewController {
         viewModel.onTypesUpdated = { [weak self] in
             guard let self = self else { return }
             self.homeView.updateTypes(self.viewModel.types)
+        }
+
+        // ViewModel Regions 更新時，更新 View
+        viewModel.onRegionsUpdated = { [weak self] in
+            guard let self = self else { return }
+            self.homeView.updateRegions(self.viewModel.regions)
         }
 
         // ViewModel 錯誤處理
