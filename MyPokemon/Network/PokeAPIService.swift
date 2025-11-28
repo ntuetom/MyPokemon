@@ -56,7 +56,7 @@ class PokeAPIService: PokeAPIServiceProtocol {
     ///   - limit: 每頁數量 (預設20)
     ///   - offset: 起始位置（用於分頁）
     /// - Returns: Type 列表的分頁回應
-    func fetchTypeList(limit: Int = 6, offset: Int = 0) async throws -> PaginatedResponse<TypeListItem> {
+    func fetchTypeList(limit: Int = 20, offset: Int = 0) async throws -> PaginatedResponse<TypeListItem> {
         guard let url = URL(string: "\(baseURL)/type?limit=\(limit)&offset=\(offset)") else {
             throw NetworkError.invalidURL
         }

@@ -168,7 +168,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
             guard let self else{return}
             do {
                 // 1. 背景執行緒執行 API 呼叫
-                let response = try await self.apiService.fetchTypeList(limit: 6, offset: 0)
+                let response = try await self.apiService.fetchTypeList(limit: 100, offset: 0)
                 let types = response.results
 
                 // 2. 更新 Actor 資料
