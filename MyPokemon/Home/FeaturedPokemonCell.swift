@@ -33,7 +33,7 @@ class FeaturedPokemonCell: UICollectionViewCell {
     private let imageContainerView: UIView = {
         let view = UIView()
         view.backgroundColor = .systemGray6
-        view.layer.cornerRadius = 8
+        view.layer.cornerRadius = 16
         view.clipsToBounds = true
         return view
     }()
@@ -53,17 +53,25 @@ class FeaturedPokemonCell: UICollectionViewCell {
 
     private let idLabel: UILabel = {
         let label = UILabel()
-        label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.textColor = .gray
+        label.font = .systemFont(ofSize: 18, weight: .regular)
+        label.textColor = .black
         return label
     }()
 
     private let nameLabel: UILabel = {
         let label = UILabel()
-        label.font = .systemFont(ofSize: 14, weight: .bold)
+        label.font = .systemFont(ofSize: 18, weight: .bold)
         label.textColor = .black
         label.numberOfLines = 1
         return label
+    }()
+
+    private let nameStackView: UIStackView = {
+        let stackView = UIStackView()
+        stackView.axis = .horizontal
+        stackView.spacing = 8
+        stackView.distribution = .fillProportionally
+        return stackView
     }()
 
     private let typeStackView: UIStackView = {
@@ -105,8 +113,9 @@ class FeaturedPokemonCell: UICollectionViewCell {
 
         // 第二欄：資訊
         containerView.addSubview(infoContainerView)
-        infoContainerView.addSubview(idLabel)
-        infoContainerView.addSubview(nameLabel)
+        nameStackView.addArrangedSubview(idLabel)
+        nameStackView.addArrangedSubview(nameLabel)
+        infoContainerView.addSubview(nameStackView)
         infoContainerView.addSubview(typeStackView)
 
         // 第三欄：收藏按鈕
@@ -122,12 +131,12 @@ class FeaturedPokemonCell: UICollectionViewCell {
         imageContainerView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(12)
             make.centerY.equalToSuperview()
-            make.width.height.equalTo(60)
+            make.width.height.equalTo(80)
         }
 
         pokemonImageView.snp.makeConstraints { make in
             make.center.equalToSuperview()
-            make.width.height.equalTo(50)
+            make.width.height.equalTo(70)
         }
 
         // 第二欄：資訊容器
@@ -137,30 +146,26 @@ class FeaturedPokemonCell: UICollectionViewCell {
             make.trailing.equalTo(favoriteButton.snp.leading).offset(-8)
         }
 
-        // ID 和名稱在上方
-        idLabel.snp.makeConstraints { make in
+        // ID 和名稱 StackView
+        nameStackView.snp.makeConstraints { make in
             make.top.equalToSuperview()
-            make.leading.trailing.equalToSuperview()
-        }
-
-        nameLabel.snp.makeConstraints { make in
-            make.top.equalTo(idLabel.snp.bottom).offset(2)
             make.leading.trailing.equalToSuperview()
         }
 
         // 屬性在下方
         typeStackView.snp.makeConstraints { make in
-            make.top.equalTo(nameLabel.snp.bottom).offset(6)
-            make.leading.trailing.equalToSuperview()
+            make.top.equalTo(nameStackView.snp.bottom).offset(8)
+            make.leading.equalToSuperview()
+            make.trailing.lessThanOrEqualToSuperview()
             make.bottom.equalToSuperview()
-            make.height.equalTo(18)
+            make.height.equalTo(20)
         }
 
         // 第三欄：收藏按鈕置中
         favoriteButton.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-12)
             make.centerY.equalToSuperview()
-            make.width.height.equalTo(30)
+            make.width.height.equalTo(40)
         }
     }
 
@@ -172,8 +177,8 @@ class FeaturedPokemonCell: UICollectionViewCell {
     // MARK: - Configuration
 
     func configure(with item: FeaturedPokemonItem) {
-        idLabel.text = "#\(String(format: "%03d", item.id))"
-        nameLabel.text = item.name
+        idLabel.text = "#\(item.id)"
+        nameLabel.text = item.name.uppercased()
         favoriteButton.isFavorite = item.isFavorite
 
         // 載入圖片
@@ -195,20 +200,25 @@ class FeaturedPokemonCell: UICollectionViewCell {
         let displayTypes = Array(types.prefix(2))
 
         for type in displayTypes {
+            // 創建容器來添加 padding
+            let containerView = UIView()
+            containerView.backgroundColor = getTypeColor(for: type)
+            containerView.layer.cornerRadius = 6
+            containerView.clipsToBounds = true
+
             let typeLabel = UILabel()
             typeLabel.text = type
-            typeLabel.font = .systemFont(ofSize: 9, weight: .medium)
+            typeLabel.font = .systemFont(ofSize: 12, weight: .semibold)
             typeLabel.textColor = .white
-            typeLabel.backgroundColor = getTypeColor(for: type)
             typeLabel.textAlignment = .center
-            typeLabel.layer.cornerRadius = 6
-            typeLabel.clipsToBounds = true
-            typeStackView.addArrangedSubview(typeLabel)
 
-            // 設定寬度限制
+            containerView.addSubview(typeLabel)
             typeLabel.snp.makeConstraints { make in
-                make.height.equalTo(18)
+                make.top.bottom.equalToSuperview().inset(4)
+                make.leading.trailing.equalToSuperview().inset(12)
             }
+
+            typeStackView.addArrangedSubview(containerView)
         }
     }
 
