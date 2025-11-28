@@ -133,4 +133,13 @@ struct RegionDetail: Codable {
     let mainGeneration: NamedAPIResource?
     let pokedexes: [NamedAPIResource]
     let versionGroups: [NamedAPIResource]
+    
+    init(id: Int, name: String, locations: [NamedAPIResource], mainGeneration: NamedAPIResource? = nil, pokedexes: [NamedAPIResource] = [], versionGroups: [NamedAPIResource] = []) {
+        self.id = id
+        self.name = name
+        self.locations = locations
+        self.mainGeneration = mainGeneration
+        self.pokedexes = pokedexes
+        self.versionGroups = versionGroups
+    }
 }
