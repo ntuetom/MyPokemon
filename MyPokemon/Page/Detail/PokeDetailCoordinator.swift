@@ -8,11 +8,7 @@
 import UIKit
 import SwiftUI
 
-protocol PokeDetailCoordinatorProtocol: AnyObject {
-    // 可以在這裡添加從詳細頁面導航到其他頁面的方法
-}
-
-class PokeDetailCoordinator: BaseCoordinator, PokeDetailCoordinatorProtocol {
+class PokeDetailCoordinator: BaseCoordinator {
 
     private let pokemonId: Int
     private let apiService: PokeAPIServiceProtocol

@@ -85,6 +85,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        coordinator?.parentCoordinator?.removeChildCoordinators()
     }
 
     // MARK: - Public Methods

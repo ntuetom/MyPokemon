@@ -8,7 +8,7 @@
 import UIKit
 import SwiftUI
 
-protocol PokemonHomeCoordinatorProtocol: AnyObject {
+protocol PokemonHomeCoordinatorProtocol: Coordinator {
     func showPokemonDetail(id: Int)
     func showPokemonList()
 }

@@ -50,7 +50,7 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
 
     private let pokemonId: Int
     private let apiService: PokeAPIServiceProtocol
-    private weak var coordinator: PokeDetailCoordinatorProtocol?
+    private weak var coordinator: Coordinator?
     private let dataStore: PokeDetailDataStore
 
     // MARK: - Initialization
@@ -59,7 +59,7 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
         pokemonId: Int,
         apiService: PokeAPIServiceProtocol,
         favoritesManager: FavoritesManagerProtocol,
-        coordinator: PokeDetailCoordinatorProtocol?
+        coordinator: Coordinator?
     ) {
         self.pokemonId = pokemonId
         self.apiService = apiService
@@ -77,6 +77,7 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        coordinator?.parentCoordinator?.removeChildCoordinators()
     }
 
     // MARK: - Public Methods

@@ -69,6 +69,7 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        coordinator?.parentCoordinator?.removeChildCoordinators()
     }
 
     // MARK: - Public Methods
