@@ -23,6 +23,11 @@ class BaseCoordinator: Coordinator {
     var childCoordinators = [Coordinator]()
     var parentCoordinator: Coordinator?
 
+    
+    deinit {
+        print(self, "deinit")
+    }
+    
     func start() {
         fatalError("Start method should be implemented.")
     }
