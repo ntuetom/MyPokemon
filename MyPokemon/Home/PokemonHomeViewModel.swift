@@ -14,7 +14,7 @@ struct FeaturedPokemonItem {
     let name: String
     let imageURL: String?
     let types: [String]
-    var isFavorite: Bool
+    var isFavorite: Bool = false
 }
 
 // MARK: - Region Item (用於 UI 顯示)
@@ -51,9 +51,8 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
     // MARK: - Properties
 
     private let apiService: PokeAPIServiceProtocol
-    private let favoritesManager: FavoritesManagerProtocol
     private weak var coordinator: PokemonHomeCoordinatorProtocol?
-    private let dataStore = PokemonHomeDataStore()
+    private let dataStore: PokemonHomeDataStore
 
     private(set) var featuredPokemons: [FeaturedPokemonItem] = []
     private(set) var types: [TypeListItem] = []
@@ -72,8 +71,20 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
         coordinator: PokemonHomeCoordinatorProtocol?
     ) {
         self.apiService = apiService
-        self.favoritesManager = favoritesManager
         self.coordinator = coordinator
+        self.dataStore = PokemonHomeDataStore(favoritesManager: favoritesManager)
+
+        // 監聽收藏狀態變更通知
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleFavoritesDidChange(_:)),
+            name: .favoritesDidChange,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // MARK: - Public Methods
@@ -96,8 +107,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                         id: detail.id,
                         name: detail.name.capitalized,
                         imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
-                        types: detail.types.map { $0.type.name.capitalized },
-                        isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                        types: detail.types.map { $0.type.name.capitalized }
                     )
                     items.append(item)
                 }
@@ -124,16 +134,11 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
         Task {
             // 1. 從快取中獲取 Pokemon（同步）
             guard index < featuredPokemons.count else { return }
-            let pokemon = featuredPokemons[index]
 
-            // 2. 切換收藏狀態
-            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
-            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
+            // 2. 透過 DataStore 切換收藏狀態
+            guard let isFavorite = await dataStore.toggleFavorite(at: index) else { return }
 
-            // 3. 更新 Actor 資料
-            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
-
-            // 4. 切回 MainActor 更新快取和 UI
+            // 3. 切回 MainActor 更新快取和 UI
             await MainActor.run { [weak self] in
                 guard let self = self, index < self.featuredPokemons.count else { return }
                 self.featuredPokemons[index].isFavorite = isFavorite
@@ -214,6 +219,34 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                 await MainActor.run { [weak self] in
                     self?.onError?(error.localizedDescription)
                 }
+            }
+        }
+    }
+
+    // MARK: - Notification Handlers
+
+    @objc private func handleFavoritesDidChange(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let pokemonId = userInfo[FavoritesNotificationKey.pokemonId] as? Int,
+              let isFavorite = userInfo[FavoritesNotificationKey.isFavorite] as? Bool else {
+            return
+        }
+
+        // 找到對應的 Pokemon 並更新收藏狀態
+        Task {
+            // 1. 從快取中找到對應的 Pokemon index
+            guard let index = featuredPokemons.firstIndex(where: { $0.id == pokemonId }) else {
+                return
+            }
+
+            // 2. 更新 Actor 資料
+            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+
+            // 3. 切回 MainActor 更新快取和 UI
+            await MainActor.run { [weak self] in
+                guard let self = self, index < self.featuredPokemons.count else { return }
+                self.featuredPokemons[index].isFavorite = isFavorite
+                self.onDataUpdated?(index)
             }
         }
     }

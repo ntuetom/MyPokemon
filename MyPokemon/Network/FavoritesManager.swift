@@ -7,6 +7,19 @@
 
 import Foundation
 
+// MARK: - Notification Names
+
+extension Notification.Name {
+    static let favoritesDidChange = Notification.Name("FavoritesDidChange")
+}
+
+// MARK: - Notification Keys
+
+struct FavoritesNotificationKey {
+    static let pokemonId = "pokemonId"
+    static let isFavorite = "isFavorite"
+}
+
 protocol FavoritesManagerProtocol {
     func isFavorite(pokemonId: Int) -> Bool
     func toggleFavorite(pokemonId: Int)
@@ -48,12 +61,14 @@ class FavoritesManager: FavoritesManagerProtocol {
     func addFavorite(pokemonId: Int) {
         favoritesCache[pokemonId] = true
         saveFavorite(pokemonId: pokemonId, isFavorite: true)
+        postFavoriteChangedNotification(pokemonId: pokemonId, isFavorite: true)
     }
 
     /// 移除收藏 - O(1) 時間複雜度
     func removeFavorite(pokemonId: Int) {
         favoritesCache.removeValue(forKey: pokemonId)
         saveFavorite(pokemonId: pokemonId, isFavorite: false)
+        postFavoriteChangedNotification(pokemonId: pokemonId, isFavorite: false)
     }
 
     /// 取得所有收藏的 ID 列表（排序後）
@@ -94,5 +109,18 @@ class FavoritesManager: FavoritesManagerProtocol {
 
         // 儲存回 UserDefaults
         userDefaults.set(dict, forKey: favoritesKey)
+    }
+
+    /// 發送收藏狀態變更通知
+    private func postFavoriteChangedNotification(pokemonId: Int, isFavorite: Bool) {
+        let userInfo: [String: Any] = [
+            FavoritesNotificationKey.pokemonId: pokemonId,
+            FavoritesNotificationKey.isFavorite: isFavorite
+        ]
+        NotificationCenter.default.post(
+            name: .favoritesDidChange,
+            object: nil,
+            userInfo: userInfo
+        )
     }
 }

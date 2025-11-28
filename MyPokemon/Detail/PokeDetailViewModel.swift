@@ -20,7 +20,7 @@ struct PokemonDetailItemModel {
     let abilities: [String]
     let types: [String]
     let stats: [StatItem]
-    var isFavorite: Bool
+    var isFavorite: Bool = false
 }
 
 struct StatItem {
@@ -50,9 +50,8 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
 
     private let pokemonId: Int
     private let apiService: PokeAPIServiceProtocol
-    private let favoritesManager: FavoritesManagerProtocol
     private weak var coordinator: PokeDetailCoordinatorProtocol?
-    private let dataStore = PokeDetailDataStore()
+    private let dataStore: PokeDetailDataStore
 
     // MARK: - Initialization
 
@@ -64,8 +63,20 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
     ) {
         self.pokemonId = pokemonId
         self.apiService = apiService
-        self.favoritesManager = favoritesManager
         self.coordinator = coordinator
+        self.dataStore = PokeDetailDataStore(favoritesManager: favoritesManager)
+
+        // 監聽收藏狀態變更通知
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleFavoritesDidChange(_:)),
+            name: .favoritesDidChange,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // MARK: - Public Methods
@@ -94,17 +105,16 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
                         name: $0.stat.name.capitalized,
                         baseStat: $0.baseStat,
                         effort: $0.effort
-                    )},
-                    isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                    )}
                 )
 
                 // 3. 更新 Actor 資料
-                await dataStore.updatePokemon(item)
+                let newItem = await dataStore.updatePokemon(item)
 
                 // 4. 切回 MainActor 更新 UI
                 await MainActor.run { [weak self] in
                     guard let self = self else { return }
-                    self.pokemon = item
+                    self.pokemon = newItem
                     self.isLoading = false
                 }
 
@@ -120,11 +130,33 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
     /// 切換收藏狀態
     func toggleFavorite() {
         Task {
-            guard let pokemon = pokemon else { return }
+            guard pokemon != nil else { return }
 
-            // 切換收藏狀態
-            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
-            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
+            // 透過 DataStore 切換收藏狀態
+            guard let isFavorite = await dataStore.toggleFavorite() else { return }
+
+            // 切回 MainActor 更新 UI
+            await MainActor.run { [weak self] in
+                guard let self = self else { return }
+                self.pokemon?.isFavorite = isFavorite
+            }
+        }
+    }
+
+    // MARK: - Notification Handlers
+
+    @objc private func handleFavoritesDidChange(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let pokemonId = userInfo[FavoritesNotificationKey.pokemonId] as? Int,
+              let isFavorite = userInfo[FavoritesNotificationKey.isFavorite] as? Bool else {
+            return
+        }
+
+        // 如果是當前顯示的 Pokemon，更新收藏狀態
+        Task {
+            guard let currentPokemon = pokemon, currentPokemon.id == pokemonId else {
+                return
+            }
 
             // 更新 Actor 資料
             await dataStore.updateFavoriteStatus(isFavorite: isFavorite)

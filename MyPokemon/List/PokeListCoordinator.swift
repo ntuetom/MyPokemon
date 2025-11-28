@@ -37,7 +37,7 @@ class PokeListCoordinator: BaseCoordinator, PokeListCoordinatorProtocol {
         )
 
         // 創建 SwiftUI View
-        let pokeListView = PokeListViewController(viewModel: viewModel)
+        let pokeListView = PokeListView(viewModel: viewModel)
 
         // 使用 UIHostingController 包裝 SwiftUI View
         let hostingController = UIHostingController(rootView: pokeListView)

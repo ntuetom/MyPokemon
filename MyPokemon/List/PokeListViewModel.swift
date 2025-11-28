@@ -15,7 +15,7 @@ struct PokemonListItemModel: Identifiable {
     let name: String
     let imageURL: String?
     let types: [String]
-    var isFavorite: Bool
+    var isFavorite: Bool = false
 }
 
 // MARK: - ViewModel Protocol
@@ -40,9 +40,8 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
     // MARK: - Private Properties
 
     private let apiService: PokeAPIServiceProtocol
-    private let favoritesManager: FavoritesManagerProtocol
     private weak var coordinator: PokeListCoordinatorProtocol?
-    private let dataStore = PokeListDataStore()
+    private let dataStore: PokeListDataStore
 
     // 分頁參數
     private var currentOffset: Int = 0
@@ -56,8 +55,20 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
         coordinator: PokeListCoordinatorProtocol?
     ) {
         self.apiService = apiService
-        self.favoritesManager = favoritesManager
         self.coordinator = coordinator
+        self.dataStore = PokeListDataStore(favoritesManager: favoritesManager)
+
+        // 監聽收藏狀態變更通知
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleFavoritesDidChange(_:)),
+            name: .favoritesDidChange,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     // MARK: - Public Methods
@@ -83,8 +94,7 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
                         id: detail.id,
                         name: detail.name.capitalized,
                         imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
-                        types: detail.types.map { $0.type.name.capitalized },
-                        isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                        types: detail.types.map { $0.type.name.capitalized }
                     )
                     items.append(item)
                 }
@@ -131,8 +141,7 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
                         id: detail.id,
                         name: detail.name.capitalized,
                         imageURL: detail.sprites.other?.officialArtwork?.frontDefault,
-                        types: detail.types.map { $0.type.name.capitalized },
-                        isFavorite: favoritesManager.isFavorite(pokemonId: detail.id)
+                        types: detail.types.map { $0.type.name.capitalized }
                     )
                     items.append(item)
                 }
@@ -161,14 +170,9 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
     func toggleFavorite(at index: Int) {
         Task {
             guard index < pokemons.count else { return }
-            let pokemon = pokemons[index]
 
-            // 切換收藏狀態
-            favoritesManager.toggleFavorite(pokemonId: pokemon.id)
-            let isFavorite = favoritesManager.isFavorite(pokemonId: pokemon.id)
-
-            // 更新 Actor 資料
-            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+            // 透過 DataStore 切換收藏狀態
+            guard let isFavorite = await dataStore.toggleFavorite(at: index) else { return }
 
             // 切回 MainActor 更新 UI
             await MainActor.run { [weak self] in
@@ -183,5 +187,32 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
         guard index < pokemons.count else { return }
         let pokemon = pokemons[index]
         coordinator?.showPokemonDetail(id: pokemon.id)
+    }
+
+    // MARK: - Notification Handlers
+
+    @objc private func handleFavoritesDidChange(_ notification: Notification) {
+        guard let userInfo = notification.userInfo,
+              let pokemonId = userInfo[FavoritesNotificationKey.pokemonId] as? Int,
+              let isFavorite = userInfo[FavoritesNotificationKey.isFavorite] as? Bool else {
+            return
+        }
+
+        // 找到對應的 Pokemon 並更新收藏狀態
+        Task {
+            // 1. 從快取中找到對應的 Pokemon index
+            guard let index = pokemons.firstIndex(where: { $0.id == pokemonId }) else {
+                return
+            }
+
+            // 2. 更新 Actor 資料
+            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+
+            // 3. 切回 MainActor 更新 UI
+            await MainActor.run { [weak self] in
+                guard let self = self, index < self.pokemons.count else { return }
+                self.pokemons[index].isFavorite = isFavorite
+            }
+        }
     }
 }

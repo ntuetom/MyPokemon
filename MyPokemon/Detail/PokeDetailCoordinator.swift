@@ -41,7 +41,7 @@ class PokeDetailCoordinator: BaseCoordinator, PokeDetailCoordinatorProtocol {
         )
 
         // 創建 SwiftUI View
-        let detailView = PokeDetailViewController(viewModel: viewModel)
+        let detailView = PokeDetailView(viewModel: viewModel)
 
         // 使用 UIHostingController 包裝 SwiftUI View
         let hostingController = UIHostingController(rootView: detailView)
