@@ -87,10 +87,11 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
         guard !isLoading else { return }
         isLoading = true
 
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 取得 Pokemon 詳細資料（背景執行緒）
-                let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
+                let detail = try await self.apiService.fetchPokemonDetail(id: pokemonId)
 
                 // 2. 轉換為 UI Model
                 let item = PokemonDetailItemModel(
@@ -110,7 +111,7 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
                 )
 
                 // 3. 更新 Actor 資料
-                let newItem = await dataStore.updatePokemon(item)
+                let newItem = await self.dataStore.updatePokemon(item)
 
                 // 4. 切回 MainActor 更新 UI
                 await MainActor.run { [weak self] in
@@ -130,11 +131,12 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
 
     /// 切換收藏狀態
     func toggleFavorite() {
-        Task {
-            guard pokemon != nil else { return }
+        Task { [weak self] in
+            guard let self else{return}
+            guard self.pokemon != nil else { return }
 
             // 透過 DataStore 切換收藏狀態
-            guard let isFavorite = await dataStore.toggleFavorite() else { return }
+            guard let isFavorite = await self.dataStore.toggleFavorite() else { return }
 
             // 切回 MainActor 更新 UI
             await MainActor.run { [weak self] in
@@ -154,13 +156,14 @@ class PokeDetailViewModel: ObservableObject, PokeDetailViewModelProtocol {
         }
 
         // 如果是當前顯示的 Pokemon，更新收藏狀態
-        Task {
-            guard let currentPokemon = pokemon, currentPokemon.id == pokemonId else {
+        Task { [weak self] in
+            guard let self else{return}
+            guard let currentPokemon = self.pokemon, currentPokemon.id == pokemonId else {
                 return
             }
 
             // 更新 Actor 資料
-            await dataStore.updateFavoriteStatus(isFavorite: isFavorite)
+            await self.dataStore.updateFavoriteStatus(isFavorite: isFavorite)
 
             // 切回 MainActor 更新 UI
             await MainActor.run { [weak self] in

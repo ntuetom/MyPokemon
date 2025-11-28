@@ -92,10 +92,11 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 載入前 9 個 Featured Pokemon
     func loadFeaturedPokemons() {
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 取得前 9 個 Pokemon 列表（背景執行緒）
-                let response = try await apiService.fetchPokemonList(limit: 9, offset: 0)
+                let response = try await self.apiService.fetchPokemonList(limit: 9, offset: 0)
 
                 // 2. 取得每個 Pokemon 的詳細資料（背景執行緒）
                 var items: [FeaturedPokemonItem] = []
@@ -114,7 +115,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                 }
 
                 // 3. 更新 Actor 資料
-                let newItems = await dataStore.updateFeaturedPokemons(items)
+                let newItems = await self.dataStore.updateFeaturedPokemons(items)
 
                 // 4. 切回 MainActor 更新快取和 UI
                 await MainActor.run { [weak self] in
@@ -132,12 +133,13 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 切換收藏狀態
     func toggleFavorite(at index: Int) {
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             // 1. 從快取中獲取 Pokemon（同步）
-            guard index < featuredPokemons.count else { return }
+            guard index < self.featuredPokemons.count else { return }
 
             // 2. 透過 DataStore 切換收藏狀態
-            guard let isFavorite = await dataStore.toggleFavorite(at: index) else { return }
+            guard let isFavorite = await self.dataStore.toggleFavorite(at: index) else { return }
 
             // 3. 切回 MainActor 更新快取和 UI
             await MainActor.run { [weak self] in
@@ -162,14 +164,15 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 載入所有 Types
     func loadTypes() {
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 背景執行緒執行 API 呼叫
-                let response = try await apiService.fetchTypeList(limit: 6, offset: 0)
+                let response = try await self.apiService.fetchTypeList(limit: 6, offset: 0)
                 let types = response.results
 
                 // 2. 更新 Actor 資料
-                let newTypes = await dataStore.updateTypes(types)
+                let newTypes = await self.dataStore.updateTypes(types)
 
                 // 3. 切回 MainActor 更新快取和 UI
                 await MainActor.run { [weak self] in
@@ -186,10 +189,11 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
 
     /// 載入前 6 個 Regions
     func loadRegions() {
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 取得前 6 個 Region 列表（背景執行緒）
-                let response = try await apiService.fetchRegionList()
+                let response = try await self.apiService.fetchRegionList()
                 let regionList = Array(response.results.prefix(6))
 
                 // 2. 取得每個 Region 的詳細資料（背景執行緒）
@@ -208,7 +212,7 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
                 }
 
                 // 3. 更新 Actor 資料
-                let newRegions = await dataStore.updateRegions(items)
+                let newRegions = await self.dataStore.updateRegions(items)
 
                 // 4. 切回 MainActor 更新快取和 UI
                 await MainActor.run { [weak self] in
@@ -234,14 +238,15 @@ class PokemonHomeViewModel: PokemonHomeViewModelProtocol {
         }
 
         // 找到對應的 Pokemon 並更新收藏狀態
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             // 1. 從快取中找到對應的 Pokemon index
-            guard let index = featuredPokemons.firstIndex(where: { $0.id == pokemonId }) else {
+            guard let index = self.featuredPokemons.firstIndex(where: { $0.id == pokemonId }) else {
                 return
             }
 
             // 2. 更新 Actor 資料
-            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+            await self.dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
 
             // 3. 切回 MainActor 更新快取和 UI
             await MainActor.run { [weak self] in

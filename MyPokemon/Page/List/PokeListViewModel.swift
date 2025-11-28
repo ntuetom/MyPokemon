@@ -76,13 +76,12 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
 
     /// 載入 Pokemon 列表
     func loadPokemons() {
-        guard !isLoading else { return }
-        isLoading = true
-        Task {
-
+        guard pokemons.count == 0 else {return}
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 取得 Pokemon 列表（背景執行緒）
-                let response = try await apiService.fetchPokemonList(limit: pageSize, offset: 0)
+                let response = try await self.apiService.fetchPokemonList(limit: pageSize, offset: 0)
 
                 // 2. 取得每個 Pokemon 的詳細資料（背景執行緒）
                 var items: [PokemonListItemModel] = []
@@ -101,13 +100,12 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
                 }
 
                 // 3. 更新 Actor 資料
-                let newPokemons = await dataStore.updatePokemons(items)
+                let newPokemons = await self.dataStore.updatePokemons(items)
 
                 // 4. 切回 MainActor 更新 UI
                 await MainActor.run { [weak self] in
                     guard let self = self else { return }
                     self.pokemons = newPokemons
-                    self.currentOffset = self.pageSize
                     self.isLoading = false
                 }
 
@@ -124,18 +122,17 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
     func loadMorePokemons() {
         guard !isLoading else { return }
         isLoading = true
-        
-        Task {
-
+        Task { [weak self] in
+            guard let self else{return}
             do {
                 // 1. 取得下一頁 Pokemon 列表
-                let response = try await apiService.fetchPokemonList(limit: pageSize, offset: currentOffset)
+                let response = try await self.apiService.fetchPokemonList(limit: self.pageSize, offset: self.pokemons.count)
 
                 // 2. 取得每個 Pokemon 的詳細資料
                 var items: [PokemonListItemModel] = []
-
+                let currentCount = self.pokemons.count
                 for (index, _) in response.results.enumerated() {
-                    let pokemonId = currentOffset + index + 1
+                    let pokemonId = currentCount + index + 1
                     let detail = try await apiService.fetchPokemonDetail(id: pokemonId)
 
                     let item = PokemonListItemModel(
@@ -148,13 +145,12 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
                 }
 
                 // 3. 更新 Actor 資料（追加）
-                let allPokemons = await dataStore.appendPokemons(items)
+                let allPokemons = await self.dataStore.appendPokemons(items)
 
                 // 4. 切回 MainActor 更新 UI
                 await MainActor.run { [weak self] in
                     guard let self = self else { return }
                     self.pokemons = allPokemons
-                    self.currentOffset += self.pageSize
                     self.isLoading = false
                 }
 
@@ -169,11 +165,13 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
 
     /// 切換收藏狀態
     func toggleFavorite(at index: Int) {
-        Task {
-            guard index < pokemons.count else { return }
+        Task { [weak self] in
+            guard let self else{return}
+            
+            guard index < self.pokemons.count else { return }
 
             // 透過 DataStore 切換收藏狀態
-            guard let isFavorite = await dataStore.toggleFavorite(at: index) else { return }
+            guard let isFavorite = await self.dataStore.toggleFavorite(at: index) else { return }
 
             // 切回 MainActor 更新 UI
             await MainActor.run { [weak self] in
@@ -200,14 +198,15 @@ class PokeListViewModel: ObservableObject, PokeListViewModelProtocol {
         }
 
         // 找到對應的 Pokemon 並更新收藏狀態
-        Task {
+        Task { [weak self] in
+            guard let self else{return}
             // 1. 從快取中找到對應的 Pokemon index
-            guard let index = pokemons.firstIndex(where: { $0.id == pokemonId }) else {
+            guard let index = self.pokemons.firstIndex(where: { $0.id == pokemonId }) else {
                 return
             }
 
             // 2. 更新 Actor 資料
-            await dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
+            await self.dataStore.updateFavoriteStatus(at: index, isFavorite: isFavorite)
 
             // 3. 切回 MainActor 更新 UI
             await MainActor.run { [weak self] in

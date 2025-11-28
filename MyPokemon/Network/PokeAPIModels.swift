@@ -63,6 +63,14 @@ struct PokemonSprites: Codable {
     let backDefault: String?
     let backShiny: String?
     let other: OtherSprites?
+    
+    init(frontDefault: String? = nil, frontShiny: String? = nil, backDefault: String? = nil, backShiny: String? = nil, other: OtherSprites? = nil) {
+        self.frontDefault = frontDefault
+        self.frontShiny = frontShiny
+        self.backDefault = backDefault
+        self.backShiny = backShiny
+        self.other = other
+    }
 }
 
 struct OtherSprites: Codable {
@@ -76,6 +84,11 @@ struct OtherSprites: Codable {
 struct OfficialArtwork: Codable {
     let frontDefault: String?
     let frontShiny: String?
+    
+    init(frontDefault: String? = nil, frontShiny: String? = nil) {
+        self.frontDefault = frontDefault
+        self.frontShiny = frontShiny
+    }
 }
 
 // MARK: - Type Models
