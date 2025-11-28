@@ -255,7 +255,7 @@ class PokemonHomeView: UIView {
         typesCollectionView.snp.makeConstraints { make in
             make.top.equalTo(typesSectionHeaderView.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
-            make.height.equalTo(120) // 正方形 Cell 的高度（約螢幕寬度的三分之一）
+            make.height.equalTo(60) // 正方形 Cell 的高度（約螢幕寬度的三分之一）
         }
 
         // Regions Section Header
@@ -273,12 +273,10 @@ class PokemonHomeView: UIView {
             make.trailing.centerY.equalToSuperview()
         }
         
-        let screenWidth = UIScreen.main.bounds.width
         regionsCollectionView.snp.makeConstraints { make in
             make.top.equalTo(regionsSectionHeaderView.snp.bottom).offset(12)
             make.leading.trailing.equalToSuperview()
-            let cellHeight = (screenWidth - 16 * 2 - 16) / 2 * 3 + 16*2
-            make.height.equalTo(cellHeight)
+            make.height.equalTo(100*3+16*2)
             make.bottom.equalToSuperview().offset(-16)
         }
     }
@@ -393,7 +391,6 @@ extension PokemonHomeView: UICollectionViewDelegate {
         case .featured:
             delegate?.didSelectPokemon(at: indexPath.item)
         case .types, .regions:
-            // Types 和 Regions Collection View - 不需要點擊事件
             break
         }
     }
@@ -423,14 +420,14 @@ extension PokemonHomeView: UICollectionViewDelegateFlowLayout {
             return CGSize(width: width, height: height)
 
         case .types:
-            // 正方形 Cell，大小約是螢幕寬度的三分之一
+            // Cell，大小約是螢幕寬度的三分之一
             let size = (screenWidth - 16 * 2 - 20 * 2) / 3 // 減去左右邊距和間距
-            return CGSize(width: size, height: size)
+            return CGSize(width: size, height: 60)
 
         case .regions:
-            // 正方形 Cell，大小約是螢幕寬度的一半
+            // Cell，大小約是螢幕寬度的一半
             let size = (screenWidth - 16 * 2 - 16) / 2 // 減去左右邊距和一個間距
-            return CGSize(width: size, height: size)
+            return CGSize(width: size, height: 100)
         }
     }
 }
